@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e13">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>PocketScout — Solana Token Scanner</title>
+<style>
+  :root { --bg:#0a0e13; --panel:#131a23; --panel2:#0e141d; --line:#22304a; --txt:#e8f0f8; --dim:#8fa5bb;
+          --acc:#14f195; --violet:#9945ff; --warn:#f0b429; --bad:#f47067; --blue:#58a6ff; --nav-h:64px; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif; background:var(--bg); color:var(--txt); }
+  .wrap { max-width:480px; margin:0 auto; padding:0 12px calc(var(--nav-h) + 28px); }
+  header { padding:18px 4px 4px; }
+  h1 { font-size:25px; margin:0; } h1 .lens { color:var(--acc); }
+  .tag { color:var(--dim); margin:2px 0 10px; font-size:14px; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:20px; font-size:12px; border:1px solid var(--line); }
+  .badge.live { color:var(--acc); border-color:var(--acc); }
+  .badge.sample { color:var(--warn); border-color:var(--warn); }
+  .attribution { color:var(--dim); font-size:13px; margin-top:8px; }
+  .attribution b { color:var(--txt); }
+  .samplebanner { display:none; margin:12px 0; padding:10px 12px; border:1px solid var(--warn); border-radius:10px; color:var(--warn); font-size:13.5px; }
+  h2.section { font-size:13px; text-transform:uppercase; letter-spacing:.07em; color:var(--dim); margin:20px 2px 10px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:13px 14px; margin:0 0 10px; cursor:pointer; }
+  .card .top { display:flex; align-items:center; gap:10px; }
+  .card .icon { width:38px; height:38px; border-radius:50%; background:#1c2836; display:flex; align-items:center; justify-content:center; font-weight:700; overflow:hidden; flex:none; }
+  .card .icon img { width:38px; height:38px; }
+  .card .nm { font-weight:700; font-size:15.5px; }
+  .card .sym { color:var(--dim); font-size:12.5px; }
+  .star { margin-left:auto; font-size:24px; line-height:1; background:none; border:none; color:#3d526e; cursor:pointer; padding:6px 4px; min-width:44px; min-height:44px; }
+  .star.on { color:var(--warn); }
+  .priceline { display:flex; align-items:baseline; gap:8px; margin-top:6px; flex-wrap:wrap; }
+  .price { font-size:22px; font-weight:800; }
+  .chg { font-size:12.5px; font-weight:700; padding:1px 8px; border-radius:10px; }
+  .chg.up { color:var(--acc); background:rgba(20,241,149,.12); }
+  .chg.dn { color:var(--bad); background:rgba(244,112,103,.12); }
+  .stats { display:flex; gap:14px; margin-top:8px; color:var(--dim); font-size:12.5px; flex-wrap:wrap; }
+  .stats b { color:var(--txt); font-weight:600; }
+  .scorebar { display:flex; align-items:center; gap:8px; margin-top:10px; }
+  .scorebar .track { flex:1; height:8px; border-radius:5px; background:#1c2836; overflow:hidden; }
+  .scorebar .fill { height:100%; border-radius:5px; }
+  .scorebar .num { font-size:13px; font-weight:800; min-width:74px; }
+  .summary { font-size:13.5px; color:var(--dim); margin-top:9px; }
+  .alert { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:12px; padding:11px 13px; margin:0 0 10px; font-size:14px; }
+  .alert.risk { border-left-color:var(--bad); }
+  .alert .when { color:var(--dim); font-size:12px; }
+  .bar { display:flex; gap:8px; align-items:center; margin:12px 0 0; }
+  button.small { background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:9px; padding:9px 14px; cursor:pointer; font-size:13.5px; min-height:44px; }
+  .fetched { color:var(--dim); font-size:12.5px; }
+  .empty { color:var(--dim); padding:22px 6px; font-size:14px; }
+  .empty b { color:var(--txt); }
+  footer { margin-top:24px; color:var(--dim); font-size:12.5px; border-top:1px solid var(--line); padding-top:12px; }
+  /* Bottom navigation — thumb-first, big targets */
+  nav.bottom { position:fixed; left:0; right:0; bottom:0; height:calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom);
+    background:rgba(13,19,27,.97); border-top:1px solid var(--line); display:flex; z-index:30; }
+  nav.bottom .inner { max-width:480px; margin:0 auto; display:flex; width:100%; }
+  nav.bottom button { flex:1; background:none; border:none; color:var(--dim); font-size:12px; cursor:pointer; padding:8px 0 6px; position:relative; }
+  nav.bottom button .ic { display:block; font-size:22px; line-height:1.2; }
+  nav.bottom button.sel { color:var(--acc); }
+  nav.bottom .dot { position:absolute; top:8px; right:calc(50% - 20px); background:var(--bad); color:#fff; font-size:10.5px; font-weight:800;
+    min-width:17px; height:17px; border-radius:9px; display:none; align-items:center; justify-content:center; padding:0 4px; }
+  /* Detail sheet */
+  .scrim { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:40; }
+  .sheet { display:none; position:fixed; left:0; right:0; bottom:0; z-index:41; background:var(--panel); border-top:1px solid var(--line);
+    border-radius:20px 20px 0 0; max-height:86vh; overflow-y:auto; padding:16px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet .inner { max-width:480px; margin:0 auto; }
+  .sheet.open, .scrim.open { display:block; }
+  .sheet h2 { margin:0; font-size:19px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+  .grid .cell { background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .grid .k { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+  .grid .v { font-size:15.5px; font-weight:700; margin-top:1px; }
+  .factor { display:flex; justify-content:space-between; gap:10px; font-size:13.5px; padding:6px 0; border-bottom:1px dashed var(--line); }
+  .factor .fn { font-weight:600; } .factor .pts { font-weight:800; white-space:nowrap; }
+  .factor .note { color:var(--dim); font-size:12.5px; display:block; font-weight:400; }
+  .closebtn { width:100%; background:var(--acc); color:#06281a; border:none; border-radius:10px; padding:12px; font-size:15px; font-weight:800; cursor:pointer; margin-top:14px; min-height:48px; }
+  .ext { display:inline-block; margin-top:10px; color:var(--blue); font-size:13.5px; }
+  .view { display:none; } .view.sel { display:block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="lens">🔍</span> PocketScout</h1>
+    <p class="tag">Solana tokens at a glance — what’s trending, what’s new, and how fragile each pool looks, scored on your phone.</p>
+    <span id="modeBadge" class="badge">loading…</span>
+    <div class="attribution">Data by <b>CoinGecko API</b></div>
+  </header>
+
+  <div id="sampleBanner" class="samplebanner">⚠️ <b>SAMPLE DATA</b> — the live CoinGecko API could not be reached, so this scan uses a bundled sample snapshot. Prices are illustrative, not real.</div>
+
+  <div class="bar">
+    <button class="small" id="refreshBtn">↻ Rescan</button>
+    <span class="fetched" id="fetchedAt"></span>
+  </div>
+
+  <main>
+    <section id="view-scan" class="view sel"><p class="empty">Scanning Solana pools…</p></section>
+    <section id="view-watch" class="view"><p class="empty">Loading your watchlist…</p></section>
+    <section id="view-alerts" class="view"><p class="empty">Loading alerts…</p></section>
+  </main>
+
+  <footer>
+    PocketScout is a scanner, not an advisor. The safety score is a transparent heuristic built from
+    liquidity, trading balance, pool age and FDV — it is not an audit and cannot rule out a rug.
+    Alerts are computed in this app from CoinGecko data; nothing here is financial advice. <b>Data by CoinGecko API.</b>
+  </footer>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"><div class="inner" id="sheetInner"></div></div>
+
+<nav class="bottom"><div class="inner">
+  <button data-view="scan" class="sel"><span class="ic">📡</span>Scan</button>
+  <button data-view="watch"><span class="ic">⭐</span>Watch<span class="dot" id="watchDot"></span></button>
+  <button data-view="alerts"><span class="ic">🔔</span>Alerts<span class="dot" id="alertDot"></span></button>
+</div></nav>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const WATCH_KEY = 'pocketscout.watch.v1';
+const SCORES_KEY = 'pocketscout.prevScores.v1';
+let feed = { tokens: [], mode: 'sample', fetchedAt: null };
+let alerts = [];
+
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function fmtPrice(p) {
+  if (p === null || p === undefined) return '—';
+  if (p >= 1) return '$' + p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (p >= 0.01) return '$' + p.toFixed(4);
+  return '$' + parseFloat(p.toPrecision(4)).toString();
+}
+function fmtUsd(v) {
+  if (v === null || v === undefined) return '—';
+  if (v >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return '$' + (v / 1e6).toFixed(2) + 'M';
+  if (v >= 1e3) return '$' + (v / 1e3).toFixed(1) + 'K';
+  return '$' + v.toFixed(0);
+}
+function fmtPct(v) { return v === null || v === undefined ? '—' : (v >= 0 ? '+' : '') + v.toFixed(1) + '%'; }
+function scoreColor(s) { return s >= 75 ? 'var(--acc)' : s >= 55 ? 'var(--blue)' : s >= 35 ? 'var(--warn)' : 'var(--bad)'; }
+
+/* ---- watchlist (localStorage) ---- */
+function loadWatch() { try { return JSON.parse(localStorage.getItem(WATCH_KEY) || '{}'); } catch (_) { return {}; } }
+function saveWatch(w) { localStorage.setItem(WATCH_KEY, JSON.stringify(w)); }
+function isWatched(id) { return Boolean(loadWatch()[id]); }
+function toggleWatch(t) {
+  const w = loadWatch();
+  if (w[t.id]) delete w[t.id];
+  else w[t.id] = { symbol: t.symbol, name: t.name, priceUsd: t.priceUsd, change24h: t.priceChangePct.h24, score: t.score, scoreLabel: t.scoreLabel, at: Date.now() };
+  saveWatch(w);
+  renderAll();
+}
+
+/* ---- alerts: computed in-app from the live feed, for watched tokens only ---- */
+function computeAlerts() {
+  const watch = loadWatch();
+  let prev = {};
+  try { prev = JSON.parse(localStorage.getItem(SCORES_KEY) || '{}'); } catch (_) { prev = {}; }
+  const out = [];
+  const now = {};
+  for (const t of feed.tokens) {
+    now[t.id] = t.score;
+    if (!watch[t.id]) continue;
+    const chg = t.priceChangePct.h24;
+    if (chg !== null && chg !== undefined && Math.abs(chg) >= 10) {
+      out.push({ kind: chg >= 0 ? 'move' : 'risk', token: t,
+        text: `${t.symbol} moved ${fmtPct(chg)} in 24h — past the ±10% alert line.` });
+    }
+    if (t.score < 40) {
+      out.push({ kind: 'risk', token: t,
+        text: `${t.symbol} safety score is ${t.score}/100 (${t.scoreLabel}) — below the 40-point alert line.` });
+    }
+    if (prev[t.id] !== undefined && t.score <= prev[t.id] - 10) {
+      out.push({ kind: 'risk', token: t,
+        text: `${t.symbol} safety score dropped from ${prev[t.id]} to ${t.score} since the previous scan.` });
+    }
+  }
+  localStorage.setItem(SCORES_KEY, JSON.stringify(now));
+  return out;
+}
+
+/* ---- rendering ---- */
+function cardHtml(t, snapshot) {
+  const chg = t.priceChangePct ? t.priceChangePct.h24 : snapshot;
+  const price = t.priceUsd !== undefined ? t.priceUsd : null;
+  const score = t.score !== undefined ? t.score : null;
+  const icon = t.imageUrl ? `<img src="${esc(t.imageUrl)}" alt="" onerror="this.parentNode.textContent='${esc((t.symbol || '?')[0])}'">` : esc((t.symbol || '?')[0]);
+  const chgHtml = chg === null || chg === undefined ? '' :
+    `<span class="chg ${chg >= 0 ? 'up' : 'dn'}">${chg >= 0 ? '▲' : '▼'} ${Math.abs(chg).toFixed(1)}% 24h</span>`;
+  const scoreHtml = score === null ? '' : `<div class="scorebar">
+      <div class="track"><div class="fill" style="width:${score}%;background:${scoreColor(score)}"></div></div>
+      <div class="num" style="color:${scoreColor(score)}">${score} · ${esc(t.scoreLabel || '')}</div></div>`;
+  const stats = t.reserveUsd !== undefined ? `<div class="stats">
+      <span>Liquidity <b>${fmtUsd(t.reserveUsd)}</b></span><span>Vol 24h <b>${fmtUsd(t.volumeUsd && t.volumeUsd.h24)}</b></span><span>FDV <b>${fmtUsd(t.fdvUsd)}</b></span></div>` : '';
+  const stale = t._stale ? `<div class="summary">Not in the latest scan — showing your last starred snapshot.</div>` : '';
+  return `<article class="card" data-id="${esc(t.id)}">
+    <div class="top"><div class="icon">${icon}</div>
+      <div><span class="nm">${esc(t.name)}</span><br><span class="sym">${esc(t.symbol)}${t.pairName ? ' · ' + esc(t.pairName) : ''}</span></div>
+      <button class="star ${isWatched(t.id) ? 'on' : ''}" data-star="${esc(t.id)}" aria-label="star">${isWatched(t.id) ? '★' : '☆'}</button>
+    </div>
+    <div class="priceline"><span class="price">${fmtPrice(price)}</span>${chgHtml}</div>
+    ${stats}${scoreHtml}
+    ${t.summary ? `<div class="summary">${esc(t.summary)}</div>` : ''}${stale}
+  </article>`;
+}
+
+function renderScan() {
+  const el = $('#view-scan');
+  if (!feed.tokens.length) { el.innerHTML = '<p class="empty">No tokens in this scan — try Rescan.</p>'; return; }
+  let html = '', last = null;
+  for (const t of feed.tokens) {
+    if (t.section !== last) {
+      html += `<h2 class="section">${t.section === 'trending' ? '🔥 Trending on Solana' : '🆕 Fresh pools'}</h2>`;
+      last = t.section;
+    }
+    html += cardHtml(t);
+  }
+  el.innerHTML = html;
+}
+
+function renderWatch() {
+  const el = $('#view-watch');
+  const watch = loadWatch();
+  const ids = Object.keys(watch);
+  const dot = $('#watchDot');
+  dot.style.display = ids.length ? 'flex' : 'none';
+  dot.textContent = ids.length;
+  if (!ids.length) {
+    el.innerHTML = '<p class="empty"><b>No starred tokens yet.</b><br>Tap the ☆ on any token in the Scan tab and it will live here, with its latest price and score on every rescan.</p>';
+    return;
+  }
+  const byId = new Map(feed.tokens.map((t) => [t.id, t]));
+  let html = '<h2 class="section">⭐ Your watchlist</h2>';
+  for (const id of ids) {
+    const live = byId.get(id);
+    if (live) {
+      // keep the stored snapshot fresh for tokens that drop out of later scans
+      watch[id] = { symbol: live.symbol, name: live.name, priceUsd: live.priceUsd, change24h: live.priceChangePct.h24, score: live.score, scoreLabel: live.scoreLabel, at: Date.now() };
+      html += cardHtml(live);
+    } else {
+      const s = watch[id];
+      html += cardHtml({ id, symbol: s.symbol, name: s.name, priceUsd: s.priceUsd,
+        priceChangePct: { h24: s.change24h }, score: s.score, scoreLabel: s.scoreLabel, _stale: true });
+    }
+  }
+  saveWatch(watch);
+  el.innerHTML = html;
+}
+
+function renderAlerts() {
+  const el = $('#view-alerts');
+  const dot = $('#alertDot');
+  dot.style.display = alerts.length ? 'flex' : 'none';
+  dot.textContent = alerts.length;
+  const head = '<h2 class="section">🔔 Alerts</h2>' +
+    '<p class="empty" style="padding-top:0">Alerts are computed in this app from live CoinGecko data — watched tokens that move ±10% or more in 24h, score under 40, or drop 10+ score points since the previous scan.</p>';
+  if (!Object.keys(loadWatch()).length) {
+    el.innerHTML = head + '<p class="empty"><b>Nothing to watch yet.</b><br>Star a token first — alerts only fire for your watchlist.</p>';
+    return;
+  }
+  if (!alerts.length) {
+    el.innerHTML = head + '<p class="empty"><b>All quiet.</b><br>None of your watched tokens crossed an alert line in the latest scan.</p>';
+    return;
+  }
+  el.innerHTML = head + alerts.map((a) => `<div class="alert ${a.kind}">
+    <div>${esc(a.text)}</div><div class="when">${esc(a.token.name)} · latest scan ${feed.fetchedAt ? new Date(feed.fetchedAt).toLocaleTimeString() : ''}</div></div>`).join('');
+}
+
+function renderAll() { renderScan(); renderWatch(); renderAlerts(); }
+
+/* ---- detail sheet ---- */
+function openDetail(id) {
+  const t = feed.tokens.find((x) => x.id === id);
+  if (!t) return;
+  const cell = (k, v) => `<div class="cell"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  const factors = (t.factors || []).map((f) => `<div class="factor"><div><span class="fn">${esc(f.name)}</span><span class="note">${esc(f.note)}</span></div><span class="pts">${f.points}/${f.max}</span></div>`).join('');
+  $('#sheetInner').innerHTML = `
+    <h2>${esc(t.name)} <span style="color:var(--dim);font-size:14px">${esc(t.symbol)}${t.dex ? ' · ' + esc(t.dex) : ''}</span></h2>
+    <div class="priceline"><span class="price">${fmtPrice(t.priceUsd)}</span>
+      <span class="chg ${t.priceChangePct.h24 >= 0 ? 'up' : 'dn'}">${fmtPct(t.priceChangePct.h24)} 24h</span></div>
+    <p class="summary" style="font-size:14.5px">${esc(t.summary)}</p>
+    <div class="grid">
+      ${cell('Liquidity', fmtUsd(t.reserveUsd))}
+      ${cell('FDV', fmtUsd(t.fdvUsd))}
+      ${cell('Market cap', fmtUsd(t.marketCapUsd))}
+      ${cell('Volume 24h', fmtUsd(t.volumeUsd.h24))}
+      ${cell('Volume 1h', fmtUsd(t.volumeUsd.h1))}
+      ${cell('Change 1h', fmtPct(t.priceChangePct.h1))}
+      ${cell('Change 6h', fmtPct(t.priceChangePct.h6))}
+      ${cell('Change 5m', fmtPct(t.priceChangePct.m5))}
+      ${cell('Buys / sells 24h', `${t.tx24.buys ?? '—'} / ${t.tx24.sells ?? '—'}`)}
+      ${cell('Traders 24h', `${t.tx24.buyers ?? '—'} buyers · ${t.tx24.sellers ?? '—'} sellers`)}
+      ${cell('Pool age', t.ageHours === null || t.ageHours === undefined ? '—' : t.ageHours < 24 ? t.ageHours.toFixed(1) + ' hours' : (t.ageHours / 24).toFixed(1) + ' days')}
+      ${cell('Safety score', `${t.score}/100 · ${esc(t.scoreLabel)}`)}
+    </div>
+    <h2 class="section" style="margin-top:6px">Why this score?</h2>
+    ${factors}
+    <a class="ext" href="https://www.geckoterminal.com/solana/pools/${esc(t.poolAddress)}" target="_blank" rel="noopener">Open this pool on GeckoTerminal ↗</a>
+    <button class="closebtn" id="sheetClose">Done</button>`;
+  $('#sheet').classList.add('open');
+  $('#scrim').classList.add('open');
+  $('#sheetClose').addEventListener('click', closeDetail);
+}
+function closeDetail() { $('#sheet').classList.remove('open'); $('#scrim').classList.remove('open'); }
+$('#scrim').addEventListener('click', closeDetail);
+
+/* ---- tab navigation ---- */
+document.querySelectorAll('nav.bottom button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('nav.bottom button').forEach((x) => x.classList.remove('sel'));
+  b.classList.add('sel');
+  document.querySelectorAll('.view').forEach((v) => v.classList.remove('sel'));
+  $('#view-' + b.dataset.view).classList.add('sel');
+  window.scrollTo(0, 0);
+}));
+
+/* ---- card interactions (event delegation: stars vs. detail) ---- */
+document.querySelector('main').addEventListener('click', (e) => {
+  const star = e.target.closest('[data-star]');
+  if (star) {
+    e.stopPropagation();
+    const t = feed.tokens.find((x) => x.id === star.dataset.star) ||
+      (() => { const s = loadWatch()[star.dataset.star]; return s ? { id: star.dataset.star, symbol: s.symbol, name: s.name, priceUsd: s.priceUsd, priceChangePct: { h24: s.change24h }, score: s.score, scoreLabel: s.scoreLabel } : null; })();
+    if (t) toggleWatch(t);
+    return;
+  }
+  const card = e.target.closest('.card');
+  if (card) openDetail(card.dataset.id);
+});
+
+/* ---- data ---- */
+async function loadFeed() {
+  feed = await (await fetch('/api/feed')).json();
+  const badge = $('#modeBadge');
+  badge.textContent = feed.mode === 'live' ? '● live data' : '● sample data';
+  badge.className = 'badge ' + feed.mode;
+  $('#sampleBanner').style.display = feed.mode === 'sample' ? 'block' : 'none';
+  $('#fetchedAt').textContent = feed.fetchedAt ? 'Scanned ' + new Date(feed.fetchedAt).toLocaleTimeString() : '';
+  alerts = computeAlerts();
+  renderAll();
+}
+
+$('#refreshBtn').addEventListener('click', async () => {
+  $('#refreshBtn').disabled = true;
+  try { await fetch('/api/refresh', { method: 'POST' }); await loadFeed(); }
+  finally { $('#refreshBtn').disabled = false; }
+});
+
+loadFeed().catch((e) => { $('#view-scan').innerHTML = '<p class="empty">Could not load the scan: ' + esc(e.message) + '</p>'; });
+</script>
+</body>
+</html>

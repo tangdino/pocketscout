@@ -1,0 +1,1 @@
+{"description":"PocketScout — a glanceable, mobile-first Solana token scanner with safety scores, a personal watchlist and in-app alerts. Data by CoinGecko API.","engines":{"node":">=20"},"name":"pocketscout","private":true,"scripts":{"start":"node src/server.js"},"type":"commonjs","version":"1.0.0"}
